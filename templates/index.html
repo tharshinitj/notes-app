@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Notes App</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-3U6NY5xcOjPd8VXMw4U8D4MyY7m4G5NdhGzW2ZLlY9Nv68FQ4Zkz0pK3WneT+6Mv" crossorigin="anonymous">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="page-shell py-5">
+    <div class="text-center mb-4 header-panel">
+        <h1 class="display-6 mb-1">Your Notes!</h1>
+        <p class="text-muted small">Welcome to my Notes app</p>
+    </div>
+
+    <div id="notesContainer" class="notes-list mb-4"></div>
+
+    <div class="note-editor card p-4 shadow-sm">
+        <textarea id="noteInput" class="form-control mb-3 note-input" placeholder="Write note here..."></textarea>
+        <div class="d-flex justify-content-center gap-2">
+            <button class="btn btn-primary px-5" id="saveButton" onclick="saveNote()">Add Note</button>
+            <button class="btn btn-secondary px-4 d-none" id="cancelButton" onclick="cancelEdit()">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let editingNoteId = null;
+
+async function saveNote() {
+    const noteInput = document.getElementById('noteInput');
+    const content = noteInput.value.trim();
+
+    if (!content) {
+        return;
+    }
+
+    if (editingNoteId) {
+        await fetch(`/edit_note/${editingNoteId}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ content })
+        });
+    } else {
+        await fetch('/add_note', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ content })
+        });
+    }
+
+    noteInput.value = '';
+    resetEditState();
+    loadNotes();
+}
+
+function resetEditState() {
+    editingNoteId = null;
+    document.getElementById('saveButton').textContent = 'Add Note';
+    document.getElementById('cancelButton').classList.add('d-none');
+}
+
+function cancelEdit() {
+    document.getElementById('noteInput').value = '';
+    resetEditState();
+}
+
+async function loadNotes() {
+    const response = await fetch('/get_notes');
+    const notes = await response.json();
+    const container = document.getElementById('notesContainer');
+
+    container.innerHTML = '';
+
+    notes.reverse().forEach(note => {
+        const row = document.createElement('div');
+        row.className = 'note-row d-flex align-items-center justify-content-between px-3 py-2 mb-2 shadow-sm';
+
+        const text = document.createElement('div');
+        text.className = 'note-text';
+        text.textContent = note.content;
+
+        const buttons = document.createElement('div');
+        buttons.className = 'btn-group';
+
+        const editButton = document.createElement('button');
+        editButton.type = 'button';
+        editButton.className = 'btn btn-sm btn-info text-white';
+        editButton.textContent = 'Edit';
+        editButton.addEventListener('click', () => startEditNote(note.id, note.content));
+
+        const deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.className = 'btn btn-sm btn-danger';
+        deleteButton.textContent = 'Delete';
+        deleteButton.addEventListener('click', () => deleteNote(note.id));
+
+        buttons.appendChild(editButton);
+        buttons.appendChild(deleteButton);
+
+        row.appendChild(text);
+        row.appendChild(buttons);
+        container.appendChild(row);
+    });
+}
+
+function startEditNote(id, content) {
+    editingNoteId = id;
+    const noteInput = document.getElementById('noteInput');
+    noteInput.value = content;
+    noteInput.focus();
+    document.getElementById('saveButton').textContent = 'Update Note';
+    document.getElementById('cancelButton').classList.remove('d-none');
+}
+
+async function deleteNote(id) {
+    await fetch(`/delete_note/${id}`, { method: 'DELETE' });
+    loadNotes();
+}
+
+loadNotes();
+</script>
+</body>
+</html>
